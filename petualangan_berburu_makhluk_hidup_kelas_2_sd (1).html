@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Petualangan Berburu Makhluk Hidup - Kelas 2 SD</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght=300..700&family=Nunito:wght=400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            user-select: none;
+        }
+        .font-fredoka {
+            font-family: 'Fredoka', sans-serif;
+        }
+        /* Animasi mengapung untuk elemen hiasan */
+        @keyframes float {
+            0% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(2deg); }
+            100% { transform: translateY(0px) rotate(0deg); }
+        }
+        .floating {
+            animation: float 4s ease-in-out infinite;
+        }
+        .floating-delayed {
+            animation: float 5s ease-in-out infinite;
+            animation-delay: 1.5s;
+        }
+        /* Efek Shutter Kamera */
+        @keyframes flash-animation {
+            0% { opacity: 0; }
+            20% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+        .camera-flash {
+            animation: flash-animation 0.4s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-b from-sky-200 via-sky-100 to-emerald-100 min-h-screen text-slate-800 flex flex-col justify-between overflow-x-hidden relative">
+
+    <!-- Audio Tag Musik Latar Belakang -->
+    <audio id="bg-music" loop>
+        <source src="https://github.com/komariah88-sys/musiksaya/raw/refs/heads/main/Under_the_Ferns.mp3" type="audio/mpeg">
+    </audio>
+
+    <!-- Notifikasi Toast Kustom -->
+    <div id="toast-notification" class="hidden fixed bottom-6 right-6 bg-slate-900/95 backdrop-blur-md border border-slate-700 text-white font-fredoka font-bold py-3.5 px-6 rounded-2xl shadow-2xl z-50 transition-all duration-300 transform translate-y-10 opacity-0 flex items-center space-x-3">
+        <span class="text-xl">🚀</span>
+        <span id="toast-message">Tautan berhasil disalin!</span>
+    </div>
+
+    <!-- Efek Suara Web Audio API untuk Interaksi SFX -->
+    <script>
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            if (type === 'click') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.1);
+            } else if (type === 'shutter') {
+                // Efek jepretan kamera
+                const bufferSize = audioCtx.sampleRate * 0.1;
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = 1000;
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.12);
+                noise.start();
+                noise.stop(audioCtx.currentTime + 0.12);
+            } else if (type === 'correct') {
+                // Bunyi gembira jika jawaban benar
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
+                osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.08); // E5
+                osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.16); // G5
+                osc.frequency.setValueAtTime(1046.50, audioCtx.currentTime + 0.24); // C6
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.4);
+            } else if (type === 'wrong') {
+                // Bunyi jika jawaban salah
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(180, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(120, audioCtx.currentTime + 0.25);
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.3);
+            } else if (type === 'victory') {
+                // Bunyi kemenangan akhir
+                const notes = [523.25, 587.33, 659.25, 698.46, 783.99, 880.00, 987.77, 1046.50];
+                notes.forEach((freq, idx) => {
+                    const noteOsc = audioCtx.createOscillator();
+                    const noteGain = audioCtx.createGain();
+                    noteOsc.connect(noteGain);
+                    noteGain.connect(audioCtx.destination);
+                    noteOsc.type = 'sine';
+                    noteOsc.frequency.setValueAtTime(freq, audioCtx.currentTime + idx * 0.1);
+                    noteGain.gain.setValueAtTime(0.1, audioCtx.currentTime + idx * 0.1);
+                    noteGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + idx * 0.1 + 0.25);
+                    noteOsc.start(audioCtx.currentTime + idx * 0.1);
+                    noteOsc.stop(audioCtx.currentTime + idx * 0.1 + 0.25);
+                });
+            }
+        }
+    </script>
+
+    <!-- Header Aplikasi -->
+    <header class="p-4 bg-white/80 backdrop-blur-md border-b-4 border-yellow-400 shadow-sm sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <span class="text-3xl">🔍</span>
+                <div>
+                    <h1 class="text-xl md:text-2xl font-black font-fredoka text-emerald-600 tracking-wide uppercase">Detektif Alam</h1>
+                    <p class="text-xs text-slate-500 font-bold">Materi Makhluk Hidup & Benda Mati - Kelas 2 SD</p>
+                </div>
+            </div>
+            <!-- Penunjuk Skor & Tombol Musik -->
+            <div class="flex items-center space-x-3">
+                <!-- Tombol Musik -->
+                <button id="music-btn" onclick="toggleMusic()" class="bg-indigo-100 hover:bg-indigo-200 border-2 border-indigo-400 p-2 rounded-full shadow-sm text-indigo-700 transition-all flex items-center justify-center w-10 h-10" title="Nyalakan/Matikan Musik">
+                    <span id="music-icon" class="text-lg">🔊</span>
+                </button>
+                <div id="game-stats" class="hidden flex items-center space-x-2 md:space-x-3">
+                    <div class="bg-yellow-100 border-2 border-yellow-400 px-3 py-1.5 rounded-full flex items-center space-x-1 md:space-x-2 shadow-sm">
+                        <span class="text-sm md:text-lg">⭐</span>
+                        <span id="score-val" class="font-bold text-yellow-700 text-xs md:text-base">Skor: 0</span>
+                    </div>
+                    <div class="bg-emerald-100 border-2 border-emerald-400 px-3 py-1.5 rounded-full flex items-center space-x-1 md:space-x-2 shadow-sm">
+                        <span class="text-sm md:text-lg">📷</span>
+                        <span id="album-val" class="font-bold text-emerald-700 text-xs md:text-base">Foto: 0/6</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Area Konten Utama -->
+    <main class="flex-grow flex items-center justify-center p-4">
+        
+        <!-- ================= LAYAR 1: LAYAR MULAI ================= -->
+        <div id="screen-start" class="max-w-xl w-full bg-white border-b-8 border-emerald-500 rounded-3xl shadow-xl p-6 md:p-8 text-center relative overflow-hidden">
+            <!-- Hiasan Mengapung -->
+            <span class="absolute top-4 left-4 text-4xl floating">🦋</span>
+            <span class="absolute top-10 right-8 text-3xl floating-delayed">🌱</span>
+            <span class="absolute bottom-6 left-6 text-4xl floating-delayed">🐱</span>
+            
+            <div class="mb-6">
+                <div class="w-24 h-24 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-4 border-4 border-emerald-400 shadow-inner">
+                    <span class="text-5xl">📷</span>
+                </div>
+                <h2 class="text-3xl md:text-4xl font-fredoka font-black text-emerald-600 mb-2 leading-tight">Safari Foto<br>Makhluk Hidup!</h2>
+                <p class="text-slate-600 font-bold max-w-sm mx-auto text-sm md:text-base leading-relaxed">Halo Detektif Cilik! Mari berburu dan tangkap gambar benda-benda di sekitar taman. Kita cari tahu mana yang termasuk makhluk hidup!</p>
+            </div>
+
+            <!-- Panduan ringkas -->
+            <div class="bg-amber-50 border-2 border-dashed border-amber-300 rounded-2xl p-4 mb-6 text-left text-xs md:text-sm">
+                <h3 class="font-black text-amber-800 mb-1 flex items-center"><span class="mr-1">🎮</span> Cara Bermain:</h3>
+                <ul class="list-disc list-inside space-y-1 text-slate-700 font-medium">
+                    <li>Cari dan klik/sentuh objek misterius di kawasan taman.</li>
+                    <li>Gunakan kamera ajaib kamu untuk mengambil gambar objek tersebut!</li>
+                    <li>Jawab pertanyaan apakah objek itu makhluk hidup atau benda mati.</li>
+                    <li>Kumpulkan 6 foto ke dalam Album Detektif kamu untuk menang!</li>
+                </ul>
+            </div>
+
+            <!-- Panel Tombol Mulai & Bagikan -->
+            <div class="space-y-3">
+                <button onclick="startGame()" class="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-fredoka font-bold text-xl py-4 px-8 rounded-2xl shadow-[0_6px_0_#047857] hover:shadow-[0_4px_0_#047857] transition-all transform duration-150">
+                    Mulai Petualangan! 🚀
+                </button>
+                <button onclick="openShareModal()" class="w-full bg-indigo-100 hover:bg-indigo-200 active:scale-95 text-indigo-700 font-fredoka font-bold text-base py-3 px-8 rounded-2xl border-2 border-indigo-300 transition-all transform duration-150 flex items-center justify-center space-x-2">
+                    <span>🔗</span>
+                    <span>Bagikan Permainan</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ================= LAYAR 2: PERMAINAN (Taman Safari) ================= -->
+        <div id="screen-game" class="hidden w-full max-w-5xl flex flex-col space-y-4">
+            
+            <div class="flex flex-col md:flex-row gap-4">
+                
+                <!-- Kawasan Interaksi Berburu (Viewfinder / Kanvas) -->
+                <div class="flex-grow bg-emerald-100 rounded-3xl border-4 border-white shadow-xl relative overflow-hidden aspect-[4/3] md:aspect-[16/10] select-none" id="hunting-ground">
+                    
+                    <!-- Lapisan Efek Flash Kamera -->
+                    <div id="flash-effect" class="absolute inset-0 bg-white opacity-0 pointer-events-none z-20"></div>
+
+                    <!-- Gambar Latar Belakang Baru dari Pengguna -->
+                    <div class="absolute inset-0 bg-cover bg-center pointer-events-none z-0" 
+                         style="background-image: url('https://i.imgur.com/5IPXXeZ.jpeg');">
+                    </div>
+
+                    <!-- Pemandangan Latar Belakang SVG (Sebagai cadangan jika gambar internet lambat/gagal dimuat) -->
+                    <svg class="absolute inset-0 w-full h-full pointer-events-none opacity-20 z-0" viewBox="0 0 800 500" preserveAspectRatio="none">
+                        <defs>
+                            <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop offset="0%" stop-color="#7dd3fc" />
+                                <stop offset="100%" stop-color="#bae6fd" />
+                            </linearGradient>
+                            <linearGradient id="hillGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop offset="0%" stop-color="#34d399" />
+                                <stop offset="100%" stop-color="#059669" />
+                            </linearGradient>
+                        </defs>
+                        <rect width="800" height="500" fill="url(#skyGrad)" />
+                        <circle cx="700" cy="80" r="50" fill="#facc15" />
+                        <path d="M-50,500 L250,200 L550,500 Z" fill="#a7f3d0" opacity="0.5" />
+                        <path d="M200,500 L500,150 L850,500 Z" fill="#a7f3d0" opacity="0.6" />
+                        <path d="M-100,500 Q200,320 500,420 T1000,500 Z" fill="url(#hillGrad)" />
+                        <rect y="450" width="800" height="50" fill="#78350f" />
+                        <rect y="435" width="800" height="15" fill="#047857" />
+                    </svg>
+
+                    <!-- Awan Mengapung -->
+                    <div class="absolute top-10 left-[10%] floating text-white text-5xl opacity-40 select-none z-10">☁️</div>
+                    <div class="absolute top-16 right-[20%] floating-delayed text-white text-6xl opacity-30 select-none z-10">☁️</div>
+
+                    <!-- ELEMEN-ELEMEN YANG BISA DIBURU (Makhluk Hidup & Benda Mati) -->
+                    
+                    <!-- 1. Kucing (Makhluk Hidup - Hewan) -->
+                    <div onclick="snapObject('kucing')" class="absolute bottom-[20%] left-[28%] w-16 h-16 md:w-20 md:h-20 cursor-pointer group transform hover:scale-115 transition-all duration-200 z-10">
+                        <div class="absolute -inset-2 rounded-full border-2 border-dashed border-red-500 opacity-0 group-hover:opacity-100 transition-opacity duration-150 animate-spin flex items-center justify-center"></div>
+                        <div class="w-full h-full flex items-center justify-center text-4xl md:text-5xl">🐱</div>
+                        <div class="absolute -bottom-1 left-1/2 -translate-x-1/2 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded font-black opacity-0 group-hover:opacity-100 whitespace-nowrap">Potret Kucing</div>
+                    </div>
+
+                    <!-- 2. Bunga Mawar (Makhluk Hidup - Tumbuhan) -->
+                    <div onclick="snapObject('bunga')" class="absolute bottom-[22%] right-[15%] w-12 h-12 md:w-16 md:h-16 cursor-pointer group transform hover:scale-115 transition-all duration-200 z-10">
+                        <div class="absolute -inset-2 rounded-full border-2 border-dashed border-red-500 opacity-0 group-hover:opacity-100 transition-opacity duration-150 animate-spin"></div>
+                        <div class="w-full h-full flex items-center justify-center text-4xl md:text-5xl">🌹</div>
+                        <div class="absolute -bottom-1 left-1/2 -translate-x-1/2 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded font-black opacity-0 group-hover:opacity-100 whitespace-nowrap">Potret Bunga</div>
+                    </div>
+
+                    <!-- 3. Kupu-Kupu (Makhluk Hidup - Serangga) -->
+                    <div onclick="snapObject('kupu')" class="absolute top-[30%] left-[45%] w-12 h-12 cursor-pointer group transform hover:scale-115 transition-all duration-200 floating z-10">
+                        <div class="absolute -inset-2 rounded-full border-2 border-dashed border-red-500 opacity-0 group-hover:opacity-100 transition-opacity duration-150 animate-spin"></div>
+                        <div class="w-full h-full flex items-center justify-center text-4xl">🦋</div>
+                        <div class="absolute -bottom-1 left-1/2 -translate-x-1/2 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded font-black opacity-0 group-hover:opacity-100 whitespace-nowrap">Potret Kupu-kupu</div>
+                    </div>
+
+                    <!-- 4. Batu Besar (Benda Mati) -->
+                    <div onclick="snapObject('batu')" class="absolute bottom-[16%] left-[8%] w-16 h-12 md:w-20 md:h-16 cursor-pointer group transform hover:scale-115 transition-all duration-200 z-10">
+                        <div class="absolute -inset-2 rounded-full border-2 border-dashed border-red-500 opacity-0 group-hover:opacity-100 transition-opacity duration-150 animate-spin"></div>
+                        <div class="w-full h-full flex items-center justify-center text-4xl md:text-5xl">🪨</div>
+                        <div class="absolute -bottom-1 left-1/2 -translate-x-1/2 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded font-black opacity-0 group-hover:opacity-100 whitespace-nowrap">Potret Batu</div>
+                    </div>
+
+                    <!-- 5. Sepeda Merah (Benda Mati) -->
+                    <div onclick="snapObject('sepeda')" class="absolute bottom-[20%] left-[55%] w-16 h-16 md:w-20 md:h-20 cursor-pointer group transform hover:scale-115 transition-all duration-200 z-10">
+                        <div class="absolute -inset-2 rounded-full border-2 border-dashed border-red-500 opacity-0 group-hover:opacity-100 transition-opacity duration-150 animate-spin"></div>
+                        <div class="w-full h-full flex items-center justify-center text-4xl md:text-5xl">🚲</div>
+                        <div class="absolute -bottom-1 left-1/2 -translate-x-1/2 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded font-black opacity-0 group-hover:opacity-100 whitespace-nowrap">Potret Sepeda</div>
+                    </div>
+
+                    <!-- 6. Pohon Rindang (Makhluk Hidup - Tumbuhan) -->
+                    <div onclick="snapObject('pohon')" class="absolute bottom-[24%] right-[38%] w-24 h-28 md:w-28 md:h-32 cursor-pointer group transform hover:scale-110 transition-all duration-200 z-10">
+                        <div class="absolute -inset-2 rounded-full border-2 border-dashed border-red-500 opacity-0 group-hover:opacity-100 transition-opacity duration-150 animate-spin"></div>
+                        <div class="w-full h-full flex items-center justify-center text-6xl md:text-7xl">🌳</div>
+                        <div class="absolute -bottom-1 left-1/2 -translate-x-1/2 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded font-black opacity-0 group-hover:opacity-100 whitespace-nowrap">Potret Pohon</div>
+                    </div>
+
+                    <!-- 7. Tempat Sampah (Benda Mati) -->
+                    <div onclick="snapObject('sampah')" class="absolute bottom-[18%] right-[5%] w-12 h-14 cursor-pointer group transform hover:scale-115 transition-all duration-200 z-10">
+                        <div class="absolute -inset-2 rounded-full border-2 border-dashed border-red-500 opacity-0 group-hover:opacity-100 transition-opacity duration-150 animate-spin"></div>
+                        <div class="w-full h-full flex items-center justify-center text-4xl">🗑️</div>
+                        <div class="absolute -bottom-1 left-1/2 -translate-x-1/2 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded font-black opacity-0 group-hover:opacity-100 whitespace-nowrap">Potret Tempat Sampah</div>
+                    </div>
+
+                    <!-- 8. Burung Pipit (Makhluk Hidup - Burung) -->
+                    <div onclick="snapObject('burung')" class="absolute top-[25%] left-[15%] w-12 h-12 cursor-pointer group transform hover:scale-115 transition-all duration-200 floating-delayed z-10">
+                        <div class="absolute -inset-2 rounded-full border-2 border-dashed border-red-500 opacity-0 group-hover:opacity-100 transition-opacity duration-150 animate-spin"></div>
+                        <div class="w-full h-full flex items-center justify-center text-4xl">🐦</div>
+                        <div class="absolute -bottom-1 left-1/2 -translate-x-1/2 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded font-black opacity-0 group-hover:opacity-100 whitespace-nowrap">Potret Burung</div>
+                    </div>
+
+                    <!-- Kamera Target Finder HUD -->
+                    <div class="absolute inset-0 pointer-events-none border-[12px] border-black/10 flex flex-col justify-between p-3 z-20">
+                        <div class="flex justify-between text-white/50 font-mono text-[10px]">
+                            <span>MODE: DETEKSI_ALAM</span>
+                            <span>BATERAI: 100% 🔋</span>
+                        </div>
+                        <div class="self-center w-12 h-12 border-2 border-dashed border-white/40 rounded-full flex items-center justify-center">
+                            <div class="w-2 h-2 bg-red-500 rounded-full animate-ping"></div>
+                        </div>
+                        <div class="text-center text-white/50 text-[10px] tracking-widest font-mono">
+                            KAMERA AJAIB AKTIF
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Panel Kanan: Album Petualang & Panduan -->
+                <div class="w-full md:w-80 bg-white border-b-4 border-emerald-400 rounded-3xl shadow-xl p-4 flex flex-col justify-between">
+                    <div>
+                        <h3 class="font-fredoka font-black text-lg text-emerald-700 mb-2 flex items-center">
+                            <span class="mr-2">📖</span> Album Petualanganmu
+                        </h3>
+                        <p class="text-xs text-slate-500 font-bold mb-4">Ambil gambar makhluk hidup & benda mati di sebelah kiri. Kumpulkan minimal 6 foto berbeda!</p>
+                        
+                        <!-- Grid Foto Album -->
+                        <div id="album-grid" class="grid grid-cols-3 gap-2">
+                            <!-- Slot 1 -->
+                            <div class="aspect-square bg-slate-100 rounded-xl border-2 border-dashed border-slate-300 flex flex-col items-center justify-center text-slate-400 font-bold text-xs relative overflow-hidden" id="album-slot-0">
+                                <span class="text-xl">🔒</span>
+                                <span class="text-[9px] mt-1 text-slate-400 text-center">Belum Diisi</span>
+                            </div>
+                            <!-- Slot 2 -->
+                            <div class="aspect-square bg-slate-100 rounded-xl border-2 border-dashed border-slate-300 flex flex-col items-center justify-center text-slate-400 font-bold text-xs relative overflow-hidden" id="album-slot-1">
+                                <span class="text-xl">🔒</span>
+                                <span class="text-[9px] mt-1 text-slate-400 text-center">Belum Diisi</span>
+                            </div>
+                            <!-- Slot 3 -->
+                            <div class="aspect-square bg-slate-100 rounded-xl border-2 border-dashed border-slate-300 flex flex-col items-center justify-center text-slate-400 font-bold text-xs relative overflow-hidden" id="album-slot-2">
+                                <span class="text-xl">🔒</span>
+                                <span class="text-[9px] mt-1 text-slate-400 text-center">Belum Diisi</span>
+                            </div>
+                            <!-- Slot 4 -->
+                            <div class="aspect-square bg-slate-100 rounded-xl border-2 border-dashed border-slate-300 flex flex-col items-center justify-center text-slate-400 font-bold text-xs relative overflow-hidden" id="album-slot-3">
+                                <span class="text-xl">🔒</span>
+                                <span class="text-[9px] mt-1 text-slate-400 text-center">Belum Diisi</span>
+                            </div>
+                            <!-- Slot 5 -->
+                            <div class="aspect-square bg-slate-100 rounded-xl border-2 border-dashed border-slate-300 flex flex-col items-center justify-center text-slate-400 font-bold text-xs relative overflow-hidden" id="album-slot-4">
+                                <span class="text-xl">🔒</span>
+                                <span class="text-[9px] mt-1 text-slate-400 text-center">Belum Diisi</span>
+                            </div>
+                            <!-- Slot 6 -->
+                            <div class="aspect-square bg-slate-100 rounded-xl border-2 border-dashed border-slate-300 flex flex-col items-center justify-center text-slate-400 font-bold text-xs relative overflow-hidden" id="album-slot-5">
+                                <span class="text-xl">🔒</span>
+                                <span class="text-[9px] mt-1 text-slate-400 text-center">Belum Diisi</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panduan Detektif Real-time -->
+                    <div class="mt-4 bg-emerald-50 border border-emerald-200 rounded-2xl p-3 text-xs flex items-start space-x-2">
+                        <span class="text-xl">💡</span>
+                        <div class="font-medium text-emerald-800">
+                            <strong>Detektif, Ingat Ini:</strong> Makhluk hidup itu bisa <strong>bernapas</strong>, <strong>butuh makan</strong>, bisa <strong>tumbuh besar</strong>, dan <strong>berkembang biak</strong>!
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= LAYAR 3: SKOR / LAYAR KEMENANGAN ================= -->
+        <div id="screen-end" class="hidden max-w-xl w-full bg-white border-b-8 border-yellow-500 rounded-3xl shadow-xl p-8 text-center relative overflow-hidden">
+            <span class="absolute top-4 left-4 text-4xl floating">🏆</span>
+            <span class="absolute top-10 right-8 text-4xl floating-delayed">🎉</span>
+            
+            <div class="mb-6">
+                <div class="w-24 h-24 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-4 border-4 border-yellow-400 shadow-inner">
+                    <span class="text-5xl">🏆</span>
+                </div>
+                <h2 class="text-3xl font-fredoka font-black text-yellow-600 mb-2">Detektif Hebat!</h2>
+                <p class="text-slate-600 font-bold text-base max-w-sm mx-auto mb-4">Kamu berhasil menyelesaikan ekspedisi dan mengisi album detektifmu dengan sempurna!</p>
+                
+                <!-- Rangkuman Hasil -->
+                <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-5 max-w-sm mx-auto flex justify-around items-center">
+                    <div>
+                        <p class="text-xs text-slate-400 font-black uppercase">Skor Akhir</p>
+                        <p id="end-score" class="text-3xl font-black text-emerald-600">0</p>
+                    </div>
+                    <div class="h-10 w-[2px] bg-slate-200"></div>
+                    <div>
+                        <p class="text-xs text-slate-400 font-black uppercase">Foto Dikoleksi</p>
+                        <p class="text-3xl font-black text-blue-600">6 / 6</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pesan Pembelajaran -->
+            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-left text-sm text-emerald-900 mb-6 font-medium">
+                <p class="font-bold text-center mb-1 text-emerald-800">🌱 Hebat! Sekarang Kamu Tahu:</p>
+                <ul class="list-disc list-inside space-y-1 text-xs">
+                    <li><strong>Makhluk Hidup</strong> (kucing, pohon, bunga, kupu-kupu, burung) butuh makan, minum, udara untuk bernapas, dan bisa tumbuh menjadi besar!</li>
+                    <li><strong>Benda Mati</strong> (batu, sepeda, tempat sampah) tidak bernapas, tidak makan, dan tidak bisa tumbuh sendiri.</li>
+                </ul>
+            </div>
+
+            <!-- Panel Tombol Main Lagi & Bagikan Hasil -->
+            <div class="space-y-3">
+                <button onclick="restartGame()" class="w-full bg-yellow-400 hover:bg-yellow-500 active:scale-95 text-slate-950 font-fredoka font-bold text-xl py-4 px-8 rounded-2xl shadow-[0_6px_0_#ca8a04] hover:shadow-[0_4px_0_#ca8a04] transition-all transform duration-150">
+                    Main Lagi! 🔄
+                </button>
+                <button onclick="openShareModal()" class="w-full bg-indigo-100 hover:bg-indigo-200 active:scale-95 text-indigo-700 font-fredoka font-bold text-base py-3 px-8 rounded-2xl border-2 border-indigo-300 transition-all transform duration-150 flex items-center justify-center space-x-2">
+                    <span>🔗</span>
+                    <span>Bagikan Skor Kemenangan</span>
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer Halaman -->
+    <footer class="p-4 text-center text-xs text-slate-500 font-bold bg-white/40 border-t border-slate-200/50">
+        <p>Game Edukasi IPA Kelas 2 SD — Dibuat untuk Belajar Kreatif & Interaktif 🌟</p>
+    </footer>
+
+    <!-- ================= MODAL PERTANYAAN DETEKSI (CAMERA SCAN) ================= -->
+    <div id="quiz-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white border-b-8 border-indigo-500 rounded-3xl max-w-md w-full p-6 shadow-2xl relative transform scale-95 transition-all duration-200" id="modal-container">
+            
+            <!-- Kepala Modal -->
+            <div class="text-center mb-4">
+                <span class="text-xs font-black text-indigo-500 uppercase tracking-widest block mb-1">ANALISIS FOTO AJAIB</span>
+                <h3 class="text-2xl font-fredoka font-black text-slate-800" id="modal-title">Objek Terpotret!</h3>
+            </div>
+
+            <!-- Gambar / Representasi Objek Terpotret -->
+            <div class="w-36 h-36 mx-auto bg-slate-100 rounded-2xl border-4 border-slate-200 flex items-center justify-center text-7xl shadow-inner mb-4 relative" id="modal-emoji-container">
+                <!-- Foto Frame Overlay -->
+                <div class="absolute inset-0 border-8 border-white rounded-xl shadow-lg pointer-events-none"></div>
+                <span id="modal-emoji">🐱</span>
+            </div>
+
+            <!-- Pertanyaan Utama -->
+            <div class="text-center mb-6">
+                <p class="text-sm font-bold text-slate-500">Pertanyaan Kamera Detektif:</p>
+                <p class="text-lg font-black text-slate-800 font-fredoka mt-1" id="modal-question">Apakah Kucing ini termasuk Makhluk Hidup?</p>
+            </div>
+
+            <!-- Tombol Pilihan Jawaban -->
+            <div class="grid grid-cols-2 gap-4" id="modal-choices">
+                <button onclick="submitAnswer(true)" class="bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-fredoka font-bold py-3 px-6 rounded-2xl shadow-[0_5px_0_#047857] hover:shadow-[0_3px_0_#047857] transition-all flex flex-col items-center justify-center">
+                    <span class="text-2xl">🌱</span>
+                    <span>MAKHLUK HIDUP</span>
+                </button>
+                <button onclick="submitAnswer(false)" class="bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-fredoka font-bold py-3 px-6 rounded-2xl shadow-[0_5px_0_#b45309] hover:shadow-[0_3px_0_#b45309] transition-all flex flex-col items-center justify-center">
+                    <span class="text-2xl">🪨</span>
+                    <span>BENDA MATI</span>
+                </button>
+            </div>
+
+            <!-- Umpan Balik / Feedback Betul/Salah (Awalnya Tersembunyi) -->
+            <div id="modal-feedback" class="hidden text-center mt-4 p-4 rounded-2xl">
+                <div class="text-4xl mb-2" id="feedback-icon">🎉</div>
+                <p class="font-fredoka font-black text-xl text-slate-800 mb-1" id="feedback-title">Hebat! Jawabanmu Benar!</p>
+                <p class="text-sm font-bold text-slate-600 leading-relaxed" id="feedback-desc">Kucing butuh makanan dan minuman untuk tumbuh besar.</p>
+                <button onclick="closeQuizModal()" class="mt-4 bg-indigo-600 hover:bg-indigo-700 text-white font-fredoka font-bold py-2.5 px-8 rounded-xl shadow-[0_4px_0_#4338ca] transition-all">
+                    Lanjutkan! 👉
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ================= MODAL BAGIKAN PERMAINAN (MENCEGAH ERROR LINK BLOB) ================= -->
+    <div id="share-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white border-b-8 border-indigo-600 rounded-3xl max-w-lg w-full p-6 shadow-2xl relative">
+            <!-- Tombol Tutup -->
+            <button onclick="closeShareModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 font-bold text-xl">✕</button>
+            
+            <div class="text-center mb-4">
+                <span class="text-3xl">🔗</span>
+                <h3 class="text-2xl font-fredoka font-black text-slate-800 mt-2">Bagikan Petualangan Ini!</h3>
+                <p class="text-xs text-slate-500 font-bold">Kirim game ini kepada murid, anak, atau rekan guru Anda</p>
+            </div>
+
+            <!-- Opsi 1: Copy Link -->
+            <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 mb-4">
+                <label class="block text-xs font-black text-slate-500 uppercase tracking-wider mb-1.5">Tautan Game:</label>
+                <div class="flex space-x-2">
+                    <input id="share-url-input" type="text" readonly class="bg-white border-2 border-slate-200 text-slate-600 font-semibold px-3 py-2 rounded-xl text-xs flex-grow focus:outline-none">
+                    <button id="copy-share-btn" onclick="copyShareUrl()" class="bg-indigo-500 hover:bg-indigo-600 text-white font-fredoka font-bold text-xs py-2 px-4 rounded-xl transition-all shadow-[0_3px_0_#4338ca] active:scale-95">
+                        Salin Tautan
+                    </button>
+                </div>
+            </div>
+
+            <!-- Opsi 2: Penjelasan Cara Terbaik Membagikan File (Offline/Bebas Error) -->
+            <div class="bg-emerald-50 border-2 border-dashed border-emerald-300 rounded-2xl p-4">
+                <h4 class="font-bold text-emerald-800 text-sm mb-1.5 flex items-center">
+                    <span class="mr-1.5">💡</span> Cara Berbagi Paling Bagus (Bebas Error):
+                </h4>
+                <p class="text-xs text-slate-700 font-medium leading-relaxed mb-3">
+                    Karena Anda membuka ini di halaman editor/preview, tautan browser di atas bersifat <strong>sementara</strong> dan tidak bisa dibuka orang lain.
+                </p>
+                <div class="space-y-2 text-xs font-bold text-emerald-900">
+                    <div class="flex items-start space-x-2">
+                        <span class="bg-emerald-200 text-emerald-800 rounded-full w-4 h-4 flex items-center justify-center text-[10px] flex-shrink-0 mt-0.5">1</span>
+                        <span>Klik tombol kanan atas browser Anda lalu pilih "Simpan Halaman Sebagai" / "Download/Save As".</span>
+                    </div>
+                    <div class="flex items-start space-x-2">
+                        <span class="bg-emerald-200 text-emerald-800 rounded-full w-4 h-4 flex items-center justify-center text-[10px] flex-shrink-0 mt-0.5">2</span>
+                        <span>Kirim file <span class="bg-white px-1 py-0.5 border border-emerald-300 rounded font-mono text-[10px]">game_makhluk_hidup.html</span> tersebut ke grup WhatsApp murid Anda.</span>
+                    </div>
+                    <div class="flex items-start space-x-2">
+                        <span class="bg-emerald-200 text-emerald-800 rounded-full w-4 h-4 flex items-center justify-center text-[10px] flex-shrink-0 mt-0.5">3</span>
+                        <span>Siswa Anda cukup mengeklik file tersebut di HP/Laptop mereka dan langsung main secara <strong>gratis & tanpa internet</strong>!</span>
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="closeShareModal()" class="w-full mt-5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-fredoka font-bold py-2.5 px-6 rounded-xl transition-all">
+                Tutup Jendela
+            </button>
+        </div>
+    </div>
+
+    <!-- ================= DATABASE OBJEK GAME ================= -->
+    <script>
+        const gameObjects = {
+            kucing: {
+                name: "Kucing Lucu",
+                emoji: "🐱",
+                isLiving: true,
+                descCorrect: "Kucing adalah makhluk hidup karena membutuhkan makanan, minum air, bernapas, dan bisa bergerak sendiri!",
+                descIncorrect: "Ah, kurang tepat! Kucing bisa mengeong, berjalan, lapar, dan tumbuh besar. Jadi kucing adalah makhluk hidup!"
+            },
+            bunga: {
+                name: "Bunga Mawar",
+                emoji: "🌹",
+                isLiving: true,
+                descCorrect: "Bunga mawar adalah makhluk hidup (tumbuhan)! Meskipun tidak bisa berjalan, ia bernapas, membutuhkan air, cahaya matahari, dan tumbuh berkembang!",
+                descIncorrect: "Kurang tepat! Tumbuhan seperti bunga mawar juga makhluk hidup karena memerlukan air & sinar matahari untuk tumbuh subur!"
+            },
+            kupu: {
+                name: "Kupu-Kupu",
+                emoji: "🦋",
+                isLiving: true,
+                descCorrect: "Kupu-kupu adalah makhluk hidup! Ia butuh madu dari bunga untuk energinya, bernapas, dan bermetamorfosis tumbuh besar!",
+                descIncorrect: "Ingat, serangga seperti kupu-kupu bernapas dan butuh makan serta minum. Berarti kupu-kupu adalah makhluk hidup!"
+            },
+            batu: {
+                name: "Batu Besar",
+                emoji: "🪨",
+                isLiving: false,
+                descCorrect: "Hebat! Batu adalah benda mati karena ia tidak perlu makan, tidak bernapas, tidak bergerak, dan ukurannya tidak bertambah besar sendiri.",
+                descIncorrect: "Kurang tepat. Batu tidak bernapas, tidak butuh makan, dan tidak bisa bergerak sendiri. Jadi batu adalah benda mati!"
+            },
+            sepeda: {
+                name: "Sepeda Merah",
+                emoji: "🚲",
+                isLiving: false,
+                descCorrect: "Betul sekali! Sepeda adalah benda mati. Ia hanya bisa bergerak jika dikayuh oleh manusia (makhluk hidup).",
+                descIncorrect: "Ingat, sepeda tidak butuh makan atau bernapas. Ia hanya bergerak kalau kamu kayuh. Jadi sepeda adalah benda mati!"
+            },
+            pohon: {
+                name: "Pohon Rindang",
+                emoji: "🌳",
+                isLiving: true,
+                descCorrect: "Benar! Pohon adalah makhluk hidup (tumbuhan). Ia menghirup udara, menyerap air dengan akarnya, dan tumbuh dari biji kecil menjadi pohon besar!",
+                descIncorrect: "Tumbuhan seperti pohon adalah makhluk hidup! Pohon tumbuh semakin tinggi dan besar karena ia menyerap nutrisi dan air."
+            },
+            sampah: {
+                name: "Tempat Sampah",
+                emoji: "🗑️",
+                isLiving: false,
+                descCorrect: "Tepat sekali! Tempat sampah adalah benda mati yang digunakan manusia untuk membuang barang bekas agar lingkungan tetap bersih.",
+                descIncorrect: "Tempat sampah tidak bisa berjalan, tidak makan, dan tidak bertambah banyak sendiri. Jadi ia adalah benda mati!"
+            },
+            burung: {
+                name: "Burung Pipit",
+                emoji: "🐦",
+                isLiving: true,
+                descCorrect: "Betul! Burung adalah makhluk hidup karena membutuhkan makanan (biji-bijian), bernapas, terbang bebas, dan bertelur untuk berkembang biak!",
+                descIncorrect: "Sayang sekali! Burung bernapas, makan, terbang mencari pasangan, dan bersarang. Maka burung adalah makhluk hidup!"
+            }
+        };
+
+        // State Permainan
+        let currentScore = 0;
+        let capturedPhotos = []; // Menyimpan kunci objek yang sudah sukses dianalisis
+        let activeObjectKey = null; // Objek yang sedang dipotret dan dijawab dalam kuiz
+        
+        // Atur Musik Latar Belakang
+        const bgMusic = document.getElementById('bg-music');
+        let musicPlaying = false;
+
+        // Memulai Permainan
+        function startGame() {
+            playSound('click');
+            document.getElementById('screen-start').classList.add('hidden');
+            document.getElementById('screen-game').classList.remove('hidden');
+            document.getElementById('game-stats').classList.remove('hidden');
+            
+            // Putar Musik Latar Belakang
+            playBgMusic();
+
+            // Tetapkan statistik awal
+            updateStatsUI();
+        }
+
+        // Fungsi Memutar Musik Latar Belakang
+        function playBgMusic() {
+            if (bgMusic) {
+                bgMusic.volume = 0.2; // Atur volume musik agar santai dan tidak berisik
+                bgMusic.play().then(() => {
+                    musicPlaying = true;
+                    document.getElementById('music-icon').innerText = "🔊";
+                }).catch(err => {
+                    console.log("Autoplay ditolak oleh browser. Menunggu interaksi pengguna berikutnya.");
+                });
+            }
+        }
+
+        // Fungsi Toggle Musik (On/Off)
+        function toggleMusic() {
+            playSound('click');
+            if (bgMusic) {
+                if (musicPlaying) {
+                    bgMusic.pause();
+                    musicPlaying = false;
+                    document.getElementById('music-icon').innerText = "🔇";
+                } else {
+                    bgMusic.play().then(() => {
+                        musicPlaying = true;
+                        document.getElementById('music-icon').innerText = "🔊";
+                    });
+                }
+            }
+        }
+
+        // Membuka Jendela Modal Berbagi Pintar
+        function openShareModal() {
+            playSound('click');
+            const shareModal = document.getElementById('share-modal');
+            const urlInput = document.getElementById('share-url-input');
+            
+            let currentUrl = window.location.href;
+            
+            // Mencoba mendeteksi URL browser utama jika berada di dalam iframe
+            try {
+                if (window.parent && window.parent !== window) {
+                    currentUrl = window.parent.location.href;
+                }
+            } catch (e) {
+                // Cross-origin restriction
+            }
+
+            // Memeriksa jika URL adalah sistem sandbox atau localhost yang tidak valid
+            if (currentUrl.includes('blob:') || currentUrl.includes('srcdoc') || currentUrl.includes('null') || currentUrl.includes('index.html')) {
+                urlInput.value = "Silakan ikuti instruksi hijau di bawah ini 👇";
+            } else {
+                urlInput.value = currentUrl;
+            }
+
+            shareModal.classList.remove('hidden');
+        }
+
+        // Menutup Jendela Modal Berbagi
+        function closeShareModal() {
+            playSound('click');
+            document.getElementById('share-modal').classList.add('hidden');
+        }
+
+        // Menyalin Tautan dari input ke clipboard
+        function copyShareUrl() {
+            playSound('click');
+            const urlInput = document.getElementById('share-url-input');
+            
+            if (urlInput.value.startsWith("Silakan")) {
+                showToast("Oops! Tautan ini sementara. Silakan simpan dan kirim filenya langsung! ⭐");
+                return;
+            }
+
+            urlInput.select();
+            urlInput.setSelectionRange(0, 99999); // Untuk perangkat seluler (HP)
+            
+            try {
+                document.execCommand('copy');
+                showToast("Tautan berhasil disalin ke papan klip! 🚀");
+            } catch (err) {
+                showToast("Maaf, gagal menyalin otomatis. Silakan salin manual.");
+            }
+        }
+
+        // Menampilkan pesan Toast interaktif kustom
+        function showToast(message) {
+            const toast = document.getElementById('toast-notification');
+            const toastMsg = document.getElementById('toast-message');
+            
+            toastMsg.innerText = message;
+            toast.classList.remove('hidden');
+            
+            setTimeout(() => {
+                toast.classList.remove('translate-y-10', 'opacity-0');
+            }, 50);
+            
+            setTimeout(() => {
+                toast.classList.add('translate-y-10', 'opacity-0');
+                setTimeout(() => {
+                    toast.classList.add('hidden');
+                }, 300);
+            }, 4000);
+        }
+
+        // Fungsi Mengambil Gambar Objek Safari
+        function snapObject(objectKey) {
+            if (capturedPhotos.includes(objectKey)) {
+                // Jangan dipotret semula jika sudah masuk album
+                return;
+            }
+            
+            playSound('shutter');
+            activeObjectKey = objectKey;
+            const obj = gameObjects[objectKey];
+
+            // Animasi Kilat Kamera
+            const flash = document.getElementById('flash-effect');
+            flash.classList.add('camera-flash');
+            setTimeout(() => {
+                flash.classList.remove('camera-flash');
+                
+                // Tampilkan Modal Pertanyaan selepas kilatan selesai
+                openQuizModal(obj);
+            }, 400);
+        }
+
+        // Buka Modal Soalan Kuiz
+        function openQuizModal(obj) {
+            document.getElementById('modal-title').innerText = `BERHASIL MEMOTRET!`;
+            document.getElementById('modal-emoji').innerText = obj.emoji;
+            document.getElementById('modal-question').innerText = `Apakah ${obj.name} ini termasuk Makhluk Hidup?`;
+            
+            // Atur agar tombol kuis muncul, maklum balas disembunyikan
+            document.getElementById('modal-choices').classList.remove('hidden');
+            document.getElementById('modal-feedback').classList.add('hidden');
+            
+            // Tetapkan semula gaya modal ke asal
+            const modalContainer = document.getElementById('modal-container');
+            modalContainer.className = "bg-white border-b-8 border-indigo-500 rounded-3xl max-w-md w-full p-6 shadow-2xl relative transform scale-100 transition-all duration-200";
+
+            document.getElementById('quiz-modal').classList.remove('hidden');
+        }
+
+        // Detektif Menjawab Soalan
+        function submitAnswer(userAnswerIsLiving) {
+            const obj = gameObjects[activeObjectKey];
+            const isCorrect = (userAnswerIsLiving === obj.isLiving);
+            
+            // Sembunyikan Pilihan Kuiz
+            document.getElementById('modal-choices').classList.add('hidden');
+            
+            // Ambil elemen maklum balas
+            const feedbackArea = document.getElementById('modal-feedback');
+            const feedbackIcon = document.getElementById('feedback-icon');
+            const feedbackTitle = document.getElementById('feedback-title');
+            const feedbackDesc = document.getElementById('feedback-desc');
+            const modalContainer = document.getElementById('modal-container');
+
+            feedbackArea.classList.remove('hidden');
+
+            if (isCorrect) {
+                playSound('correct');
+                currentScore += 10;
+                
+                // Atur Paparan Maklum Balas Berjaya
+                modalContainer.className = "bg-white border-b-8 border-emerald-500 rounded-3xl max-w-md w-full p-6 shadow-2xl relative transform scale-100 transition-all duration-200";
+                feedbackIcon.innerText = "🎉";
+                feedbackTitle.innerText = "Jawabanmu Benar! Hebat!";
+                feedbackTitle.className = "font-fredoka font-black text-2xl text-emerald-600 mb-1";
+                feedbackDesc.innerText = obj.descCorrect;
+
+                // Masukkan objek yang ditangkap ke dalam senarai album
+                capturedPhotos.push(activeObjectKey);
+                addPhotoToAlbum(obj);
+            } else {
+                playSound('wrong');
+                // Kurangkan sedikit skor jika salah untuk cabaran, tetapi jangan di bawah 0
+                currentScore = Math.max(0, currentScore - 5);
+                
+                // Atur Paparan Maklum Balas Kurang Tepat
+                modalContainer.className = "bg-white border-b-8 border-amber-500 rounded-3xl max-w-md w-full p-6 shadow-2xl relative transform scale-100 transition-all duration-200";
+                feedbackIcon.innerText = "💡";
+                feedbackTitle.innerText = "Kurang Tepat, Detektif!";
+                feedbackTitle.className = "font-fredoka font-black text-2xl text-amber-600 mb-1";
+                feedbackDesc.innerText = obj.descIncorrect;
+            }
+
+            updateStatsUI();
+        }
+
+        // Tambahkan foto ke album visual
+        function addPhotoToAlbum(obj) {
+            const currentSlotIndex = capturedPhotos.length - 1;
+            const slot = document.getElementById(`album-slot-${currentSlotIndex}`);
+            
+            if (slot) {
+                // Ubah paparan slot album yang sebelum ini dikunci
+                slot.innerHTML = `
+                    <div class="absolute inset-0 bg-emerald-50 flex flex-col items-center justify-center p-1">
+                        <span class="text-3xl">${obj.emoji}</span>
+                        <span class="text-[9px] mt-1 text-emerald-800 font-extrabold truncate w-full text-center">${obj.name}</span>
+                        <div class="absolute top-1 right-1 text-[9px] bg-emerald-500 text-white rounded-full w-3.5 h-3.5 flex items-center justify-center">✓</div>
+                    </div>
+                `;
+                slot.className = "aspect-square bg-emerald-50 rounded-xl border-2 border-emerald-400 flex flex-col items-center justify-center text-slate-800 font-bold text-xs relative overflow-hidden shadow-inner transform scale-105 transition-all duration-300";
+            }
+        }
+
+        // Kemas Kini Statistik Skor & Jumlah Foto
+        function updateStatsUI() {
+            document.getElementById('score-val').innerText = `Skor: ${currentScore}`;
+            document.getElementById('album-val').innerText = `Foto: ${capturedPhotos.length}/6`;
+        }
+
+        // Tutup Modal Kuiz & Sambung Permainan
+        function closeQuizModal() {
+            playSound('click');
+            document.getElementById('quiz-modal').classList.add('hidden');
+            
+            // Semak syarat kemenangan (jika album terkumpul 6 foto berbeda)
+            if (capturedPhotos.length >= 6) {
+                setTimeout(showVictoryScreen, 500);
+            }
+        }
+
+        // Tampilkan Skrin Kemenangan Akhir
+        function showVictoryScreen() {
+            playSound('victory');
+            document.getElementById('screen-game').classList.add('hidden');
+            document.getElementById('game-stats').classList.add('hidden');
+            document.getElementById('screen-end').classList.remove('hidden');
+            
+            document.getElementById('end-score').innerText = currentScore;
+        }
+
+        // Mengulang Semula Pengembaraan dari Awal
+        function restartGame() {
+            playSound('click');
+            currentScore = 0;
+            capturedPhotos = [];
+            activeObjectKey = null;
+
+            // Tetapkan semula Slot Album kepada asal (dikunci)
+            for (let i = 0; i < 6; i++) {
+                const slot = document.getElementById(`album-slot-${i}`);
+                if (slot) {
+                    slot.innerHTML = `
+                        <span class="text-xl">🔒</span>
+                        <span class="text-[9px] mt-1 text-slate-400 text-center">Belum Diisi</span>
+                    `;
+                    slot.className = "aspect-square bg-slate-100 rounded-xl border-2 border-dashed border-slate-300 flex flex-col items-center justify-center text-slate-400 font-bold text-xs relative overflow-hidden";
+                }
+            }
+
+            // Kembali ke halaman mula
+            document.getElementById('screen-end').classList.add('hidden');
+            document.getElementById('screen-start').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
